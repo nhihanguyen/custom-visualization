@@ -1,1 +1,92 @@
-!function(e,t){"object"==typeof exports&&"object"==typeof module?module.exports=t():"function"==typeof define&&define.amd?define([],t):"object"==typeof exports?exports.conditional_table=t():e.conditional_table=t()}(window,(function(){return function(e){var t={};function n(r){if(t[r])return t[r].exports;var o=t[r]={i:r,l:!1,exports:{}};return e[r].call(o.exports,o,o.exports,n),o.l=!0,o.exports}return n.m=e,n.c=t,n.d=function(e,t,r){n.o(e,t)||Object.defineProperty(e,t,{enumerable:!0,get:r})},n.r=function(e){"undefined"!=typeof Symbol&&Symbol.toStringTag&&Object.defineProperty(e,Symbol.toStringTag,{value:"Module"}),Object.defineProperty(e,"__esModule",{value:!0})},n.t=function(e,t){if(1&t&&(e=n(e)),8&t)return e;if(4&t&&"object"==typeof e&&e&&e.__esModule)return e;var r=Object.create(null);if(n.r(r),Object.defineProperty(r,"default",{enumerable:!0,value:e}),2&t&&"string"!=typeof e)for(var o in e)n.d(r,o,function(t){return e[t]}.bind(null,o));return r},n.n=function(e){var t=e&&e.__esModule?function(){return e.default}:function(){return e};return n.d(t,"a",t),t},n.o=function(e,t){return Object.prototype.hasOwnProperty.call(e,t)},n.p="",n(n.s=49)}({49:function(e,t){function n(e){return function(e){if(Array.isArray(e))return r(e)}(e)||function(e){if("undefined"!=typeof Symbol&&null!=e[Symbol.iterator]||null!=e["@@iterator"])return Array.from(e)}(e)||function(e,t){if(e){if("string"==typeof e)return r(e,t);var n=Object.prototype.toString.call(e).slice(8,-1);return"Object"===n&&e.constructor&&(n=e.constructor.name),"Map"===n||"Set"===n?Array.from(e):"Arguments"===n||/^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(n)?r(e,t):void 0}}(e)||function(){throw new TypeError("Invalid attempt to spread non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method.")}()}function r(e,t){(null==t||t>e.length)&&(t=e.length);for(var n=0,r=new Array(t);n<t;n++)r[n]=e[n];return r}looker.plugins.visualizations.add({id:"conditional_table",label:"Conditional Table",options:{hide_empty_columns:{type:"boolean",label:"Hide columns where all values are empty",default:!0,order:1},hide_zero_columns:{type:"boolean",label:"Hide columns where all values are zero",default:!1,order:2}},create:function(e,t){e.innerHTML='\n      <style>\n        .ct-table { border-collapse: collapse; width: 100%; font-family: sans-serif; font-size: 12px; }\n        .ct-table th, .ct-table td { border: 1px solid #ddd; padding: 6px 10px; text-align: left; }\n        .ct-table th { background: #f5f5f5; }\n      </style>\n      <div class="ct-root"></div>\n    '},updateAsync:function(e,t,r,o,l,i){var a=[].concat(n(o.fields.dimension_like),n(o.fields.measure_like)).filter((function(t){var n=e.map((function(e){var n=e[t.name];return n?n.value:null}));return(!r.hide_empty_columns||!n.every((function(e){return null==e||""===e})))&&(!r.hide_zero_columns||!n.every((function(e){return 0===e||null===e})))})),u=t.querySelector(".ct-root");if(0===a.length)return u.innerHTML="<p>All columns were hidden by the current rules.</p>",void i();var c=a.map((function(e){return"<th>"+(e.label_short||e.label)+"</th>"})).join(""),d=e.map((function(e){return"<tr>"+a.map((function(t){var n=e[t.name],r=n?null!=n.rendered?n.rendered:n.value:"";return"<td>"+(null==r?"":r)+"</td>"})).join("")+"</tr>"})).join("");u.innerHTML='<table class="ct-table"><thead><tr>'+c+"</tr></thead><tbody>"+d+"</tbody></table>",i()}})}})}));
+looker.plugins.visualizations.add({
+  id: "conditional_table",
+  label: "Conditional Table",
+
+  // These appear in the viz settings panel in Looker
+  options: {
+    hide_empty_columns: {
+      type: "boolean",
+      label: "Hide columns where all values are empty",
+      default: true,
+      order: 1
+    },
+    hide_zero_columns: {
+      type: "boolean",
+      label: "Hide columns where all values are zero",
+      default: false,
+      order: 2
+    }
+  },
+
+  create: function (element, config) {
+    element.innerHTML = `
+      <style>
+        .ct-table { border-collapse: collapse; width: 100%; font-family: sans-serif; font-size: 12px; }
+        .ct-table th, .ct-table td { border: 1px solid #ddd; padding: 6px 10px; text-align: left; }
+        .ct-table th { background: #f5f5f5; }
+      </style>
+      <div class="ct-root"></div>
+    `;
+  },
+
+  updateAsync: function (data, element, config, queryResponse, details, done) {
+    // 1. Collect all columns in the query
+    const fields = [
+      ...queryResponse.fields.dimension_like,
+      ...queryResponse.fields.measure_like
+    ];
+
+    // 2. Filter columns based on the data  <-- YOUR REQUIREMENT LIVES HERE
+    const visibleFields = fields.filter(function (field) {
+      const values = data.map(function (row) {
+        const cell = row[field.name];
+        return cell ? cell.value : null;
+      });
+
+      if (config.hide_empty_columns) {
+        const allEmpty = values.every(v => v === null || v === undefined || v === "");
+        if (allEmpty) return false;
+      }
+
+      if (config.hide_zero_columns) {
+        const allZero = values.every(v => v === 0 || v === null);
+        if (allZero) return false;
+      }
+
+      return true; // keep the column
+    });
+
+    // 3. Handle the edge case where nothing survives
+    const root = element.querySelector(".ct-root");
+    if (visibleFields.length === 0) {
+      root.innerHTML = "<p>All columns were hidden by the current rules.</p>";
+      done();
+      return;
+    }
+
+    // 4. Build the HTML table from the surviving columns
+    const headerHtml = visibleFields
+      .map(f => "<th>" + (f.label_short || f.label) + "</th>")
+      .join("");
+
+    const bodyHtml = data
+      .map(function (row) {
+        const cells = visibleFields
+          .map(function (f) {
+            const cell = row[f.name];
+            const text = cell ? (cell.rendered != null ? cell.rendered : cell.value) : "";
+            return "<td>" + (text == null ? "" : text) + "</td>";
+          })
+          .join("");
+        return "<tr>" + cells + "</tr>";
+      })
+      .join("");
+
+    root.innerHTML =
+      '<table class="ct-table"><thead><tr>' + headerHtml +
+      "</tr></thead><tbody>" + bodyHtml + "</tbody></table>";
+
+    // 5. Tell Looker you're finished rendering
+    done();
+  }
+});
